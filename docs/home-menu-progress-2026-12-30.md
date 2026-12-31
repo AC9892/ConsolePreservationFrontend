@@ -8,7 +8,7 @@ The objective is execution of the original qlaunch HOME Menu through Horizon hig
 
 The actual qlaunch executable passes the implemented system-applet proxy factories, an explicitly experimental common-command-350 compatibility response, thread-local handle initialization, HID system policy request decoding, and common-state commands 610/611. It creates display layers and initializes the audio renderer. These milestones do not establish complete service behavior or a working interface.
 
-The latest tested changes implement the LBL save/load and related virtual brightness state family. In the user's native run, qlaunch passed LoadCurrentSetting at 5.045 seconds, then stopped at 5.056 seconds on missing LDN MonitorServiceCreator command 0. Initial-launch settings remain unconfigured; no setup-completion or timestamp flag was fabricated. The earlier settings, sleep-lock and NFC fixes remain in place. No HOME frame is verified.
+The latest tested changes implement the LDN monitor factory and lifecycle with shared user-state observation. In the native run, qlaunch passed CreateMonitorService at 4.757 seconds and InitializeMonitor at 4.759 seconds, then stopped at 4.773 seconds on missing SystemSettingsServer command 185, GetHomeMenuSchemeModel. LBL load and the previous initial-launch settings path also passed. Initial-launch remains unconfigured. No HOME frame is verified.
 
 ## Sleep-lock implementation
 
@@ -53,11 +53,19 @@ Saved/current/applied brightness are separate. Saving captures current brightnes
 
 Libnx establishes the wire contracts and brightness range. Normalization of nonfinite/out-of-range floats, save/load side effects and exact persisted policy fields remain simplified HLE choices rather than verified hardware behavior. The ambient reply has a uint32 flag followed by a float32 value. Boolean payloads occupy one byte within a four-byte-aligned CMIF reply. Switch requests accept uint64 fade values but transition immediately. Fade timing, dimming curves, automatic adjustment, persistent storage and brightness effects on rendering remain unfinished. No host brightness or power settings are changed.
 
+## LDN monitor factory and shared state
+
+MonitorServiceCreator command 0 returns one typed monitor service object without a raw payload. Child commands 100/101 initialize/finalize observation, and command 0 returns a four-byte network-state value. Each factory call creates a child with independent lifecycle; closing one does not close other monitors or user network clients.
+
+One server-owned registry is shared with the existing user factory. Existing user state changes and initialization failure publish enum-only snapshots; disposal retires their runtime tokens, and late callbacks cannot resurrect retired entries. A new server has an independent registry. With no active user state, an initialized monitor reports None. Opening a monitor does not initialize a network client, start sockets, resolve DNS or modify host network settings.
+
+Repeated initialization/finalization are idempotent emulator policy; queries before initialization return InvalidState, and disposed objects reject later calls. Multiple user entries use the most recently updated non-None state. These policies are explicit approximations, not verified native ownership/error rules. Registry locks are released before existing user event/network operations. Live multiplayer integration remains untested. Monitor network-data commands 1/2/4/5 remain unimplemented pending structure, state and snapshot verification.
+
 ## Startup readiness planning
 
 A reproducible source/reference audit maps 28 selected libnx settings contracts to local registrations; 22 lack registrations. A separate LBL audit maps 18 startup contracts, now all registered. Only actually observed calls are marked observed; other entries are candidates, not mandatory boot requirements or predictions of exact call order.
 
-The next observed blocker is the empty ldn:m monitor factory. Libnx specifies that factory command 0 returns a monitor service object; returning success without that object is insufficient. The prepared next group covers typed object output, initialize/finalize lifecycle, state queries and network-data records, with shared observer state and explicit offline behavior. Child calls are candidates from the reference and have not yet been observed. No LDN code was changed in this step, and no connected network or network identifiers are fabricated.
+The next observed blocker is settings command 185, GetHomeMenuSchemeModel. Libnx confirms no raw input and a uint32 output. Its wrapper does not define model value meanings. The next plan requires verifying that policy separately from ProductModel and theme state. Related command 174 exposes a five-word shell-color record and remains an unobserved candidate. No scheme-model value or captured hardware setting is invented to bypass the new request.
 
 Setup-state risks remain on the plan after the verified layout fix: a legitimate completion written by a future setup applet would currently reset on a new runtime; timestamp validity must remain consistent with its clock source; and copied settings-save formats must be verified separately from the raw IPC record. No artificial setup completion, invented user account or fake applet completion is planned as a shortcut.
 
@@ -65,7 +73,7 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 
 ## Validation
 
-- All 96 compiled regression checks passed locally.
+- All 101 compiled regression checks passed locally.
 - The final native Debug build completed with zero warnings and zero errors.
 - Sleep-lock tests cover availability, repeated acquisition, release, transient reacquisition, shared events, interface closure, process retirement, process-ID reuse, isolation, synchronization ordering and contention.
 - NFC tests inspect the generated request processors across six interfaces, accept the observed PID/buffer shape and continue rejecting missing PID descriptors or truncated input.
@@ -74,7 +82,9 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 - Six initial-launch tests cover actual managed sizes/offsets and endian layout, signed seconds, the full source-ID width, generated raw-record metadata, unconfigured defaults, exact opaque round trips, snapshot ownership, shared/isolated state and concurrent whole-record reads.
 - Five added LBL checks cover generated IPC sizes and ambient offsets, save/load/apply ordering, independent server state, virtual switches/sensors and VR independence, finite/range handling and concurrent access.
 - A Debug run exposed an older TLS test fixture that released an unowned memory reference. The fixture now acquires its own reference before cleanup; production memory-management code was unchanged, and the full suite passed.
-- In the latest user-launched native trace, LBL LoadCurrentSetting passed at 5.045 seconds and missing LDN MonitorServiceCreator command 0 stopped execution at 5.056 seconds. Only LBL command 1 is observed in this family; other registrations are tested directly.
+- Five added LDN checks cover generated object count and raw sizes, child lifecycle/state ABI, offline observation, independent monitor closure, shared state updates, server isolation, retired callback handling and concurrent disposal/publication. Connected-state fixtures are synthetic; no live multiplayer test is claimed.
+- In the latest native run, LBL load passed at 4.753 seconds, the LDN factory at 4.757 seconds and monitor initialization at 4.759 seconds. Missing settings command 185 stopped execution at 4.773 seconds. Monitor state/finalize were unit-tested but were not observed in that guest trace.
+- In the earlier user-launched LBL trace, LBL LoadCurrentSetting passed at 5.045 seconds and missing LDN MonitorServiceCreator command 0 stopped execution at 5.056 seconds. Only LBL command 1 is observed in this family; other registrations are tested directly.
 - In the earlier initial-launch trace, qlaunch queried flags zero with no timestamp at 5.125 seconds, then stopped on missing LBL LoadCurrentSetting at 5.142 seconds. That LBL gap is now resolved. Setter 76 was exercised by compiled tests.
 - In the earlier launch-mask trace, qlaunch queried zero at 5.147 seconds and stopped on missing GetInitialLaunchSettings at 5.161 seconds. That getter gap is now resolved; setter 127 was exercised by compiled tests.
 - In the earlier Quest trace, qlaunch queried the Quest flag as false at 10.347 seconds and stopped on missing GetAppletLaunchFlags at 10.356 seconds. That getter gap is now resolved; setter 48 was exercised by compiled tests.
@@ -91,10 +101,10 @@ The current AM source-registration inventory contains 182 CMIF bindings, 52 stub
 
 - [libnx applet services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/applet.c): sleep-lock acquisition, event wait, release and transient release contracts.
 - [libnx NFC services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/nfc.c): initialization payload, process-ID descriptor and map-alias buffer.
-- [libnx settings services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/set.c): Quest flag getter/setter and applet-launch flag getter/setter contracts.
+- [libnx settings services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/set.c): Quest/launch flag contracts and the uint32 scheme-model getter.
 - [libnx time types](https://github.com/switchbrew/libnx/blob/master/nx/include/switch/services/time.h): steady-clock timepoint layout used by initial-launch settings.
 - [libnx LBL services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/lbl.c): the measured LoadCurrentSetting request and related backlight-state family.
-- [libnx LDN services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/ldn.c): monitor factory object output and candidate child initialization, finalization and state/data queries.
+- [libnx LDN services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/ldn.c): monitor factory object output, lifecycle and state/data query contracts.
 - [Earlier emulator implementation](https://ni.4a.si/anonymous/yuzu/commit/src?id=2687a83f6a6f7fb98069d2b35a9972bc0c9027a1): an explicitly simplified immediate-acquisition policy, used as a comparison rather than a complete Horizon specification.
 
 ## Publication scope
