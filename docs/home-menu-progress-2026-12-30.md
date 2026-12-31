@@ -8,7 +8,7 @@ The objective is execution of the original qlaunch HOME Menu through Horizon hig
 
 The actual qlaunch executable passes the implemented system-applet proxy factories, an explicitly experimental common-command-350 compatibility response, thread-local handle initialization, HID system policy request decoding, and common-state commands 610/611. It creates display layers and initializes the audio renderer. These milestones do not establish complete service behavior or a working interface.
 
-The latest tested changes add SystemSettingsServer GetInitialLaunchSettings (75) and SetInitialLaunchSettings (76) with the verified record layout and shared runtime state. The final guest run accepted an unconfigured record and then stopped on missing LblController command 1, LoadCurrentSetting. No setup-completion or timestamp flag was fabricated to reach this next request. The earlier launch-mask, Quest, sleep-lock and NFC request-decoding fixes remain in place.
+The latest tested changes implement the LBL save/load and related virtual brightness state family. In the user's native run, qlaunch passed LoadCurrentSetting at 5.045 seconds, then stopped at 5.056 seconds on missing LDN MonitorServiceCreator command 0. Initial-launch settings remain unconfigured; no setup-completion or timestamp flag was fabricated. The earlier settings, sleep-lock and NFC fixes remain in place. No HOME frame is verified.
 
 ## Sleep-lock implementation
 
@@ -45,11 +45,19 @@ The record is 32 bytes with 8-byte alignment: a 32-bit flags field at offset 0, 
 
 Commands 75/76 marshal the record directly as raw CMIF data. Shared state is protected by a whole-record lock; reopened services see coherent snapshots and other emulated systems remain isolated. The explicit default is an all-zero unconfigured record. Original console settings have not been imported, and restart persistence remains incomplete. Runtime logs omit the clock-source ID; test fixtures use synthetic IDs. Reserved-field normalization beyond this opaque storage policy is not claimed.
 
+## LBL save/load and virtual brightness
+
+Commands 0-16 and 23 now implement save/load, current and applied brightness, virtual backlight status, dimming and automatic-brightness flags, supplied ambient values and unavailable physical-sensor status. The server registers one controller shared across sessions; synchronized runtime state belongs to that controller. A new server starts independently.
+
+Saved/current/applied brightness are separate. Saving captures current brightness and the modeled dimming/automatic policy; loading restores them without implicitly applying brightness. Defaults are brightness 1.0, backlight enabled, dimming/automatic control disabled and zero ambient value. These are emulator defaults, not imported console settings. Saved state is RAM-only.
+
+Libnx establishes the wire contracts and brightness range. Normalization of nonfinite/out-of-range floats, save/load side effects and exact persisted policy fields remain simplified HLE choices rather than verified hardware behavior. The ambient reply has a uint32 flag followed by a float32 value. Boolean payloads occupy one byte within a four-byte-aligned CMIF reply. Switch requests accept uint64 fade values but transition immediately. Fade timing, dimming curves, automatic adjustment, persistent storage and brightness effects on rendering remain unfinished. No host brightness or power settings are changed.
+
 ## Startup readiness planning
 
-A reproducible source/reference audit maps 28 selected libnx settings contracts to local registrations; 22 lack registrations. A separate LBL audit maps 18 startup contracts, all currently unregistered. Only actually observed calls are marked observed; other entries are candidates, not mandatory boot requirements or predictions of exact call order.
+A reproducible source/reference audit maps 28 selected libnx settings contracts to local registrations; 22 lack registrations. A separate LBL audit maps 18 startup contracts, now all registered. Only actually observed calls are marked observed; other entries are candidates, not mandatory boot requirements or predictions of exact call order.
 
-The next priority is coherent LBL state: save/load, current versus applied brightness, virtual backlight switch/fade/status, dimming, automatic brightness and ambient-sensor availability. Command 1 alone has been observed in this family. Host brightness and power controls remain outside the emulator change. A success-only load stub would omit the related state behavior.
+The next observed blocker is the empty ldn:m monitor factory. Libnx specifies that factory command 0 returns a monitor service object; returning success without that object is insufficient. The prepared next group covers typed object output, initialize/finalize lifecycle, state queries and network-data records, with shared observer state and explicit offline behavior. Child calls are candidates from the reference and have not yet been observed. No LDN code was changed in this step, and no connected network or network identifiers are fabricated.
 
 Setup-state risks remain on the plan after the verified layout fix: a legitimate completion written by a future setup applet would currently reset on a new runtime; timestamp validity must remain consistent with its clock source; and copied settings-save formats must be verified separately from the raw IPC record. No artificial setup completion, invented user account or fake applet completion is planned as a shortcut.
 
@@ -57,14 +65,17 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 
 ## Validation
 
-- All 91 compiled regression checks passed locally.
+- All 96 compiled regression checks passed locally.
 - The final native Debug build completed with zero warnings and zero errors.
 - Sleep-lock tests cover availability, repeated acquisition, release, transient reacquisition, shared events, interface closure, process retirement, process-ID reuse, isolation, synchronization ordering and contention.
 - NFC tests inspect the generated request processors across six interfaces, accept the observed PID/buffer shape and continue rejecting missing PID descriptors or truncated input.
 - Five Quest tests cover the paired boolean ABI/generated registrations, true/false round trips through both services, reopened sessions, isolated system instances/reset policy and concurrent access.
 - Five launch-mask tests cover the unsigned ABI/generated registration, each of the 32 bits and combined masks, reopened sessions, independence from Quest state, system isolation/reset policy and concurrent whole-value reads.
 - Six initial-launch tests cover actual managed sizes/offsets and endian layout, signed seconds, the full source-ID width, generated raw-record metadata, unconfigured defaults, exact opaque round trips, snapshot ownership, shared/isolated state and concurrent whole-record reads.
-- In the latest trace, qlaunch queried initial-launch settings with flags zero and no timestamp at 5.125 seconds, then stopped on missing LblController LoadCurrentSetting at 5.142 seconds. Setter 76 was exercised by compiled tests and was not observed in that guest trace.
+- Five added LBL checks cover generated IPC sizes and ambient offsets, save/load/apply ordering, independent server state, virtual switches/sensors and VR independence, finite/range handling and concurrent access.
+- A Debug run exposed an older TLS test fixture that released an unowned memory reference. The fixture now acquires its own reference before cleanup; production memory-management code was unchanged, and the full suite passed.
+- In the latest user-launched native trace, LBL LoadCurrentSetting passed at 5.045 seconds and missing LDN MonitorServiceCreator command 0 stopped execution at 5.056 seconds. Only LBL command 1 is observed in this family; other registrations are tested directly.
+- In the earlier initial-launch trace, qlaunch queried flags zero with no timestamp at 5.125 seconds, then stopped on missing LBL LoadCurrentSetting at 5.142 seconds. That LBL gap is now resolved. Setter 76 was exercised by compiled tests.
 - In the earlier launch-mask trace, qlaunch queried zero at 5.147 seconds and stopped on missing GetInitialLaunchSettings at 5.161 seconds. That getter gap is now resolved; setter 127 was exercised by compiled tests.
 - In the earlier Quest trace, qlaunch queried the Quest flag as false at 10.347 seconds and stopped on missing GetAppletLaunchFlags at 10.356 seconds. That getter gap is now resolved; setter 48 was exercised by compiled tests.
 - In the earlier sleep-lock/NFC trace, acquisition/event export completed at 4.927 seconds, NFC System initialization at 4.931 seconds, and missing GetQuestFlag stopped execution at 4.944 seconds. That getter gap is now resolved.
@@ -83,6 +94,7 @@ The current AM source-registration inventory contains 182 CMIF bindings, 52 stub
 - [libnx settings services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/set.c): Quest flag getter/setter and applet-launch flag getter/setter contracts.
 - [libnx time types](https://github.com/switchbrew/libnx/blob/master/nx/include/switch/services/time.h): steady-clock timepoint layout used by initial-launch settings.
 - [libnx LBL services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/lbl.c): the measured LoadCurrentSetting request and related backlight-state family.
+- [libnx LDN services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/ldn.c): monitor factory object output and candidate child initialization, finalization and state/data queries.
 - [Earlier emulator implementation](https://ni.4a.si/anonymous/yuzu/commit/src?id=2687a83f6a6f7fb98069d2b35a9972bc0c9027a1): an explicitly simplified immediate-acquisition policy, used as a comparison rather than a complete Horizon specification.
 
 ## Publication scope
