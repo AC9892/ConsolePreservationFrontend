@@ -8,7 +8,7 @@ The objective is execution of the original qlaunch HOME Menu through Horizon hig
 
 The actual qlaunch executable passes the implemented system-applet proxy factories, an explicitly experimental common-command-350 compatibility response, thread-local handle initialization, HID system policy request decoding, and common-state commands 610/611. It creates display layers and initializes the audio renderer. These milestones do not establish complete service behavior or a working interface.
 
-The latest tested changes fix the sleep-lock event handshake and NFC initialization request decoding. The final guest run proceeded through both and then stopped on missing SystemSettingsServer command 47, identified as GetQuestFlag. The next settings-family investigation should include its paired setter, command 48, and the existing settings store. No default value was fabricated for that setting in this work.
+The latest tested changes add SystemSettingsServer GetQuestFlag (47) and SetQuestFlag (48) with shared runtime state. The final guest run passed the getter and then stopped on missing SystemSettingsServer command 126, GetAppletLaunchFlags. Its paired setter is 127; supported bits and startup behavior still need investigation. The earlier sleep-lock and NFC request-decoding fixes remain in place.
 
 ## Sleep-lock implementation
 
@@ -29,13 +29,21 @@ Libnx sends an authenticated process-ID descriptor, two raw 64-bit fields (apple
 
 The missing annotations were added to NFC and Mifare. The final real guest run executed NFC System initialization without its previous descriptor/payload rejection. This establishes request-decoding progress, not working NFC hardware or tag behavior; existing service stubs remain.
 
+## Quest flag implementation
+
+Libnx defines commands 47/48 as a boolean getter/setter pair. The existing public set-service getter (command 8) always returned false, and no Quest field or persistent Quest settings store existed in this fork. The new handlers use the emulated system's existing SystemStateMgr, which already owns runtime theme and nickname state. Both service getters now read the same thread-safe flag, and the setter updates it across reopened service sessions.
+
+The previous false emulation default is preserved. It is an explicit emulator policy, not a value verified from the original console's saved settings. The flag is isolated between emulated system instances and currently resets when a new SystemStateMgr is created; restart persistence and original settings-save import are not implemented.
+
 ## Validation
 
-- All 75 compiled regression checks passed locally.
+- All 80 compiled regression checks passed locally.
 - The final native Debug build completed with zero warnings and zero errors.
 - Sleep-lock tests cover availability, repeated acquisition, release, transient reacquisition, shared events, interface closure, process retirement, process-ID reuse, isolation, synchronization ordering and contention.
 - NFC tests inspect the generated request processors across six interfaces, accept the observed PID/buffer shape and continue rejecting missing PID descriptors or truncated input.
-- In the final trace, sleep-lock acquisition/event export completed at 4.927 seconds, NFC System initialization at 4.931 seconds, and the missing settings command stopped execution at 4.944 seconds.
+- Five Quest tests cover the paired boolean ABI/generated registrations, true/false round trips through both services, reopened sessions, isolated system instances/reset policy and concurrent access.
+- In the latest trace, qlaunch queried the Quest flag as false at 10.347 seconds and stopped on missing GetAppletLaunchFlags at 10.356 seconds. Setter 48 was exercised by compiled tests and was not observed in that guest trace.
+- In the earlier sleep-lock/NFC trace, acquisition/event export completed at 4.927 seconds, NFC System initialization at 4.931 seconds, and missing GetQuestFlag stopped execution at 4.944 seconds. That getter gap is now resolved.
 - Earlier failed iterations were retained locally, including the original unsignalled-event stall and the NFC request mismatch. No first HOME frame is claimed.
 
 ## Other known limits
@@ -48,7 +56,7 @@ The current AM source-registration inventory contains 182 CMIF bindings, 52 stub
 
 - [libnx applet services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/applet.c): sleep-lock acquisition, event wait, release and transient release contracts.
 - [libnx NFC services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/nfc.c): initialization payload, process-ID descriptor and map-alias buffer.
-- [libnx settings services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/set.c): GetQuestFlag and its paired setter.
+- [libnx settings services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/set.c): Quest flag getter/setter and applet-launch flag getter/setter contracts.
 - [Earlier emulator implementation](https://ni.4a.si/anonymous/yuzu/commit/src?id=2687a83f6a6f7fb98069d2b35a9972bc0c9027a1): an explicitly simplified immediate-acquisition policy, used as a comparison rather than a complete Horizon specification.
 
 ## Publication scope
