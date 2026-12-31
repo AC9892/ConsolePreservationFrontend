@@ -8,7 +8,7 @@ The objective is execution of the original qlaunch HOME Menu through Horizon hig
 
 The actual qlaunch executable passes the implemented system-applet proxy factories, an explicitly experimental common-command-350 compatibility response, thread-local handle initialization, HID system policy request decoding, and common-state commands 610/611. It creates display layers and initializes the audio renderer. These milestones do not establish complete service behavior or a working interface.
 
-The latest tested changes add SystemSettingsServer GetQuestFlag (47) and SetQuestFlag (48) with shared runtime state. The final guest run passed the getter and then stopped on missing SystemSettingsServer command 126, GetAppletLaunchFlags. Its paired setter is 127; supported bits and startup behavior still need investigation. The earlier sleep-lock and NFC request-decoding fixes remain in place.
+The latest tested changes add SystemSettingsServer GetAppletLaunchFlags (126) and SetAppletLaunchFlags (127) with shared runtime state. The final guest run passed the getter and then stopped on missing SystemSettingsServer command 75, GetInitialLaunchSettings. Its paired setter is 76. The look-ahead review had already identified that family before the run reached it. The earlier Quest, sleep-lock and NFC request-decoding fixes remain in place.
 
 ## Sleep-lock implementation
 
@@ -35,14 +35,28 @@ Libnx defines commands 47/48 as a boolean getter/setter pair. The existing publi
 
 The previous false emulation default is preserved. It is an explicit emulator policy, not a value verified from the original console's saved settings. The flag is isolated between emulated system instances and currently resets when a new SystemStateMgr is created; restart persistence and original settings-save import are not implemented.
 
+## Applet launch flags
+
+Commands 126/127 use an unsigned 32-bit settings mask. The references and local empty enum do not establish names or meanings for its individual bits. The implementation retains the entire mask verbatim, including high bits and unknown combinations, rather than inventing a supported-bit filter. It shares the runtime system-state lifetime and isolation used for Quest state. Zero is an explicit fresh-runtime policy, not an imported original-console value; restart persistence remains incomplete.
+
+## Startup readiness planning
+
+A reproducible source/reference audit now maps 28 selected libnx settings contracts to local registrations. Twenty-four lack registrations. Only actually observed calls are marked observed; the other entries are candidates, not mandatory boot requirements or predictions of exact call order.
+
+The next priority is initial-launch settings 75/76. A concrete layout issue was identified ahead of implementation: the local record names three 64-bit words as timestamps, while libnx describes one steady-clock timepoint consisting of signed seconds and a clock-source UUID. The complete 0x20-byte record, padding, flags and initialization policy must be verified before returning setup state. Unknown flags must not simply be marked complete to bypass startup.
+
+The readiness plan also covers initial/overlay applet selection, EULA record sizing, notification/account arrays, TV/sleep policy, wireless/controller flags and HOME scheme/model data. Its stall-response matrix specifies evidence and next steps for missing commands, malformed IPC, guest fatal results, unsignalled events, applet lifecycle handoffs, absent frames or input, profile/content dependencies, persistence resets and locked build outputs. Successful source registration remains separate from working behavior.
+
 ## Validation
 
-- All 80 compiled regression checks passed locally.
+- All 85 compiled regression checks passed locally.
 - The final native Debug build completed with zero warnings and zero errors.
 - Sleep-lock tests cover availability, repeated acquisition, release, transient reacquisition, shared events, interface closure, process retirement, process-ID reuse, isolation, synchronization ordering and contention.
 - NFC tests inspect the generated request processors across six interfaces, accept the observed PID/buffer shape and continue rejecting missing PID descriptors or truncated input.
 - Five Quest tests cover the paired boolean ABI/generated registrations, true/false round trips through both services, reopened sessions, isolated system instances/reset policy and concurrent access.
-- In the latest trace, qlaunch queried the Quest flag as false at 10.347 seconds and stopped on missing GetAppletLaunchFlags at 10.356 seconds. Setter 48 was exercised by compiled tests and was not observed in that guest trace.
+- Five launch-mask tests cover the unsigned ABI/generated registration, each of the 32 bits and combined masks, reopened sessions, independence from Quest state, system isolation/reset policy and concurrent whole-value reads.
+- In the latest trace, qlaunch queried the applet launch mask as zero at 5.147 seconds and stopped on missing GetInitialLaunchSettings at 5.161 seconds. Setter 127 was exercised by compiled tests and was not observed in that guest trace.
+- In the earlier Quest trace, qlaunch queried the Quest flag as false at 10.347 seconds and stopped on missing GetAppletLaunchFlags at 10.356 seconds. That getter gap is now resolved; setter 48 was exercised by compiled tests.
 - In the earlier sleep-lock/NFC trace, acquisition/event export completed at 4.927 seconds, NFC System initialization at 4.931 seconds, and missing GetQuestFlag stopped execution at 4.944 seconds. That getter gap is now resolved.
 - Earlier failed iterations were retained locally, including the original unsignalled-event stall and the NFC request mismatch. No first HOME frame is claimed.
 
@@ -57,6 +71,7 @@ The current AM source-registration inventory contains 182 CMIF bindings, 52 stub
 - [libnx applet services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/applet.c): sleep-lock acquisition, event wait, release and transient release contracts.
 - [libnx NFC services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/nfc.c): initialization payload, process-ID descriptor and map-alias buffer.
 - [libnx settings services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/set.c): Quest flag getter/setter and applet-launch flag getter/setter contracts.
+- [libnx time types](https://github.com/switchbrew/libnx/blob/master/nx/include/switch/services/time.h): steady-clock timepoint layout used by the next initial-launch settings record.
 - [Earlier emulator implementation](https://ni.4a.si/anonymous/yuzu/commit/src?id=2687a83f6a6f7fb98069d2b35a9972bc0c9027a1): an explicitly simplified immediate-acquisition policy, used as a comparison rather than a complete Horizon specification.
 
 ## Publication scope
