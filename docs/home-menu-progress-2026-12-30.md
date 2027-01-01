@@ -8,7 +8,7 @@ The objective is execution of the original qlaunch HOME Menu through Horizon hig
 
 The actual qlaunch executable passes the implemented system-applet proxy factories, an explicitly experimental common-command-350 compatibility response, thread-local handle initialization, HID system policy request decoding, and common-state commands 610/611. It creates display layers and initializes the audio renderer. These milestones do not establish complete service behavior or a working interface.
 
-The latest batch corrects OLSC/PSC service-port wiring and adds the version-selected OLSC system getter with an offline error-list/count/event family. Real qlaunch accepted the OLSC System endpoint at 4.696 seconds and received its typed system service at 4.697 seconds, then stopped at 4.706 seconds on missing system command 0, GetTransferTaskListController. No HOME frame is verified.
+The latest batch adds the OLSC transfer-list controller factory, independent start/end notification holders and an empty offline count query. Real qlaunch passed the factory at 4.833 seconds and both event exports by 4.858 seconds, then stopped at 4.876 seconds on missing system-settings command 39, GetTvSettings. No HOME frame is verified. Count16 is directly tested but was not observed in this launch.
 
 ## Sleep-lock implementation
 
@@ -89,15 +89,26 @@ The error event is server-owned, independent of client/holder closure and initia
 
 A reproducible source/reference audit maps 28 selected libnx settings contracts to local registrations; 21 lack registrations. A separate LBL audit maps 18 startup contracts, now all registered. Only actually observed calls are marked observed; other entries are candidates, not mandatory boot requirements or predictions of exact call order.
 
-The next observed blocker is OLSC system command0, GetTransferTaskListController. The next batch plan groups the typed controller with verified task queries and independent start/end event-holder lifetimes around an empty offline snapshot. Public command names do not establish count filters or record layouts; missing details require primary or supplied working-firmware evidence. Remote-storage/daemon factories remain conditional candidates. Every batch is followed by relevant edge/negative checks, regressions, native build and an actual HOME Menu run.
+The current observed blocker is system-settings39, GetTvSettings. The next grouped plan covers getter39/setter40, their shared32-byte record, defaults/provenance and display consumers. The OLSC observer batch passed its actual controller/start/end event calls. Unverified OLSC details, enumeration and stopper lifetime remain separate candidates. Every batch is followed by relevant edge/negative checks, regressions, native build and an actual HOME Menu run.
 
 Setup-state risks remain on the plan after the verified layout fix: a legitimate completion written by a future setup applet would currently reset on a new runtime; timestamp validity must remain consistent with its clock source; and copied settings-save formats must be verified separately from the raw IPC record. No artificial setup completion, invented user account or fake applet completion is planned as a shortcut.
 
 The readiness plan also covers initial/overlay applet selection, EULA record sizing, notification/account arrays, TV/sleep policy, wireless/controller flags and HOME scheme/model data. Its stall-response matrix specifies evidence and next steps for missing commands, malformed IPC, guest fatal results, unsignalled events, applet lifecycle handoffs, absent frames or input, profile/content dependencies, persistence resets and locked build outputs. Successful source registration remains separate from working behavior.
 
+## OLSC transfer observer batch
+
+System command0 now returns a typed transfer-list controller. Controller5/9 return separate end/start notification holders; holder0 exports a copied readable event. Each channel is server-owned, shared across reopened clients and initially idle. The error-change channel remains independent. Server retirement rejects later queries/exports and destroys each owned channel once. No cloud transfers, imported save history or task-completion signals are fabricated.
+
+Controller16 accepts a byte selector and returns a uint32 count. The selector meaning remains opaque; the empty offline view returns zero for every selector. The internal processor rounds this one-byte field up to two-byte input alignment. An original emulator change supports this shape; full native behavior is not claimed. Legacy counts, task enumeration/details/progress and newer factories remain unregistered. Stopper8 has a documented object shape but unresolved suppression lifetime/refcount, so no no-op object was added.
+
+Seven extra multi-case regressions cover versioned getter propagation, all256 selectors, generated object/raw/copy-handle metadata, malformed and truncated requests, independent channels, reopened holders, null handles, isolation, retirement and concurrency. Unit event callbacks model lifetime/locking; live duplicate-handle close/reset/shutdown stress remains unverified. Real qlaunch confirms the controller and both event-holder exports, not count16.
+
+The next measured family is TV settings39/40. Supplied libnx establishes a raw32-byte record with4-byte field alignment. Defaults/provenance, whole-record shared state, enum/float policy and display consumers need review before implementation. Related EDID41/42 remains a candidate, not an observed request. Host display settings remain outside this guest-settings work.
+
 ## Validation
 
-- All 123 compiled regression checks passed locally.
+- All 130 compiled regression checks passed locally.
+- In the latest batch3 HOME run, transfer factory0 passed at4.833 seconds, end-event export at4.856 seconds and start-event export at4.858 seconds. Settings39 stopped execution at4.876 seconds; no HOME frame was verified. Count16 was directly tested but not observed.
 - The final native Debug build completed with zero warnings and zero errors.
 - Sleep-lock tests cover availability, repeated acquisition, release, transient reacquisition, shared events, interface closure, process retirement, process-ID reuse, isolation, synchronization ordering and contention.
 - NFC tests inspect the generated request processors across six interfaces, accept the observed PID/buffer shape and continue rejecting missing PID descriptors or truncated input.
@@ -111,7 +122,7 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 - Eleven new batch regressions cover bounded settings representations and size queries, stable serial layout, AM/LBL shared/isolation policy, generated NS byte/handle ABI, idle/notify state, reopening/reset, ownership, invalid export and concurrent retirement.
 - The post-batch audit probes no longer throw in the four reproduced settings cases, and ambient replies agree. Proxy 201 remains a reference-shape rejection; creator 3 remains a version question.
 - Seven new multi-case checks cover OLSC legacy/modern/user routing and invalid indices, all PSC acceptor mappings, typed/raw/handle metadata, malformed getter PID/handle and missing-list-buffer shapes, empty lists at boundary offsets/capacities, holder sharing, null/retired exports, isolated state and concurrent cleanup.
-- In the latest batch2 HOME run, OLSC System acceptance passed at 4.696 seconds with firmware major22, and getter10000 passed at 4.697 seconds. Missing child0 stopped execution at 4.706 seconds. Offline error-view calls have direct-test evidence and are not confirmed in that trace.
+- In the earlier batch2 HOME run, OLSC System acceptance passed at 4.696 seconds with firmware major22, and getter10000 passed at 4.697 seconds. Missing child0 stopped execution at 4.706 seconds. Offline error-view calls have direct-test evidence and are not confirmed in that trace.
 - In the earlier batch1 run, NS event 9 exported successfully at 4.962 seconds; OLSC port acceptance threw at 4.972 seconds. Only NS9 is individually confirmed from the new NS group; other batch behaviors have direct-test/probe evidence.
 - In the earlier scheme-model run, command 185 returned the explicit zero emulator default at 4.860 seconds. Missing SystemUpdateInterface command 9 stopped execution at 4.868 seconds. No native calibration value is claimed.
 - In the earlier LDN native run, LBL load passed at 4.753 seconds, the LDN factory at 4.757 seconds and monitor initialization at 4.759 seconds. Missing settings command 185 stopped execution at 4.773 seconds. Monitor state/finalize were unit-tested but were not observed in that guest trace.
@@ -124,9 +135,9 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 
 ## Deep compatibility review and follow-up
 
-The original source/probe review recorded 21 open findings/risks plus one cleared suspicion. Startup batch1 fixes five baseline groups: the NS event export gap, settings string fallthrough, settings buffer capacity, serial record and inconsistent sensor policy. The register now tracks 18 open findings/risks, seven fixed baseline groups and one cleared suspicion. Batch2 resolves the OLSC/PSC wiring findings and separately tracks the newly observed transfer-controller factory and still-empty PSC protocols. Counts are not a list of mandatory boot calls or a compatibility score.
+The original source/probe review recorded 21 open findings/risks plus one cleared suspicion. Startup batch1 fixes five baseline groups: the NS event export gap, settings string fallthrough, settings buffer capacity, serial record and inconsistent sensor policy. The register now tracks 19 open findings/risks, eight fixed groups and one cleared suspicion across 28 rows. Batch3 resolves the transfer factory/event observer subset; remaining transfer protocols, TV settings and still-empty PSC protocols are separately tracked. Counts are not a list of mandatory boot calls or a compatibility score.
 
-Eight baseline probes reproduced four settings exceptions, library-proxy 201 request rejection and inconsistent sensor policy; the 160 reply suspicion was cleared and creator 3 was left for version verification. Post-batch probes confirm the settings/sensor fixes and retain the unresolved cases. The normal suite now has 123 passing checks; test/native builds have zero warnings/errors. The latest service-file inventory covers 535 source files; inherited/generated bindings and marker limitations remain explicit.
+Eight baseline probes reproduced four settings exceptions, library-proxy 201 request rejection and inconsistent sensor policy; the 160 reply suspicion was cleared and creator 3 was left for version verification. Post-batch probes confirm the settings/sensor fixes and retain the unresolved cases. The normal suite now has 130 passing checks; test/native builds have zero warnings/errors. The latest service-file inventory covers 537 source files; inherited/generated bindings and marker limitations remain explicit.
 
 Remaining source limitations include native applet/application lifecycle, HLE/dummy fallback, metadata lookup/cache/buffer problems, storage/queue/event handling, single-layer composition and stub display paths, non-Npad focus behavior, account/setup consistency and settings provenance/persistence. These are not all observed subsequent guest calls. Original preservation inputs and private profiles were unchanged.
 
@@ -146,6 +157,7 @@ The current AM source-registration inventory contains 182 CMIF bindings, 52 stub
 - [libnx LDN services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/ldn.c): monitor factory object output, lifecycle and state/data query contracts.
 - [libnx NS services](https://raw.githubusercontent.com/switchbrew/libnx/master/nx/source/services/ns.c): copied update-notification event handle and paired producer request.
 - [OLSC service research](https://switchbrew.org/wiki/OLSC_services): modern root service-getter boundary and system child interfaces; later calls remain candidates.
+- [Original emulator ABI comparison](https://git.plexi09.me/Plexi09/eden-miror/commit/ddbb6f221924eefb57b8a9b0c346462da56c4527): supports byte-in/uint32-out count16 and copied native handles; simplified task-info/completion behavior was not adopted.
 - [Earlier emulator implementation](https://ni.4a.si/anonymous/yuzu/commit/src?id=2687a83f6a6f7fb98069d2b35a9972bc0c9027a1): an explicitly simplified immediate-acquisition policy, used as a comparison rather than a complete Horizon specification.
 
 ## Publication scope
