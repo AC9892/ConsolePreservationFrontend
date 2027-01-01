@@ -8,7 +8,7 @@ The objective is execution of the original qlaunch HOME Menu through Horizon hig
 
 The actual qlaunch executable passes the implemented system-applet proxy factories, an explicitly experimental common-command-350 compatibility response, thread-local handle initialization, HID system policy request decoding, and common-state commands 610/611. It creates display layers and initializes the audio renderer. These milestones do not establish complete service behavior or a working interface.
 
-The latest batch adds paired TV settings39/40 with a shared32-byte runtime record and corrected field types. Real qlaunch passed GetTvSettings39 at4.993 seconds, then stopped at5.013 seconds on SystemDisplayService3000, ListDisplayModes. No HOME frame is verified. Setter40 is directly tested but was not observed in this launch.
+The latest batch adds display capability lists3000/3001/3002 and corrects the current-mode record extent. In the corrected real HOME run, ListDisplayModes3000 passed at5.282 seconds and GetDisplayMode3200 at5.285 seconds. Execution then stopped at5.299 seconds in SM GetServiceHandleTipc error-reply construction. No HOME frame is verified. RGB/content lists3001/3002 are directly tested but were not observed in this launch.
 
 ## Sleep-lock implementation
 
@@ -89,7 +89,7 @@ The error event is server-owned, independent of client/holder closure and initia
 
 A reproducible source/reference audit maps 28 selected libnx settings contracts to local registrations; 19 lack registrations. A separate LBL audit maps 18 startup contracts, now all registered. Only actually observed calls are marked observed; other entries are candidates, not mandatory boot requirements or predictions of exact call order.
 
-The current observed blocker is VI system command3000, ListDisplayModes. The next grouped plan covers display capability enumeration and current/applied-state consistency. Record stride, list count/capacity semantics, unknown-display results and virtual capabilities must be verified before coding. The current mode record has an unverified96-byte extent and a guessed refresh-rate field. Related RGB/content lists and applied-state pairs remain candidates; only3000 is observed. Every batch is followed by relevant edge/negative checks, regressions, native build and an actual HOME Menu run.
+The current observed blocker is SM TIPC error-reply construction. The next grouped plan covers reply framing/type, failure-result serialization, internal deferred requests and bounded service-name/result diagnostics. The actual requested service and underlying result are not yet identified; no particular missing module is claimed. Display native capability/count semantics and applied-state integration remain separate verification debt. Every batch is followed by relevant edge/negative checks, regressions, native build and an actual HOME Menu run.
 
 Setup-state risks remain on the plan after the verified layout fix: a legitimate completion written by a future setup applet would currently reset on a new runtime; timestamp validity must remain consistent with its clock source; and copied settings-save formats must be verified separately from the raw IPC record. No artificial setup completion, invented user account or fake applet completion is planned as a shortcut.
 
@@ -113,10 +113,21 @@ Fresh runtime uses explicit emulator defaults: flags0, automatic resolution/RGB,
 
 Seven new multi-case tests cover extent/packing/offsets/types, exact generated raw ABI, every truncated request-word size, unexpected descriptors, defaults, arbitrary/boundary records and NaN payloads, caller/server snapshot ownership, reopening, isolation and concurrent whole-record reads. The actual HOME run passed getter39, then failed display capability enumeration3000. Setter40 has direct-test evidence only. No HOME frame is verified.
 
+## Display capability batch5
+
+VI system commands3000/3001/3002 now return bounded mode/RGB/content lists with64-bit display input/count output and type6 output arrays. Historical client metadata supports a16-byte,4-byte-aligned mode record, correcting the existing forced96-byte declaration. Current-mode3200 and enumeration use the same per-system provider and the backend's existing docked/handheld dimensions. Native field semantics and full firmware22 coverage remain incompletely verified;60Hz and the final zero word are virtual policy.
+
+The existing five named display IDs are preserved as backend aliases. Unknown IDs and invalid dimensions return errors with zero outputs. Lists clear the supplied span, write complete records and count entries written. RGB/content lists expose only an opaque default code0. Native short-buffer/count-query rules and code meanings remain unverified. These are explicit provisional HLE policies, not physical EDID or host monitor capability claims. Saved TV preferences, applied-state setters and rendering/persistence integration remain separate.
+
+The first HOME test exposed an overly restrictive ID0-only gate and entered guest fatal. The gate was corrected against the existing five-name catalog, and a new regression opens/closes every named display and queries capabilities. After full retesting/rebuilding, real qlaunch passed mode enumeration for display2 and current-mode lookup. It then failed in the service manager's TIPC error-reply builder. No HOME frame was verified.
+
+Nine new multi-case checks cover record/generated IPC layouts, malformed/truncated requests, partial buffers and guard bytes, invalid IDs/dimensions, overflow boundaries, permissions, reopened/shared/isolated policy, all named IDs and concurrent dimension snapshots. Two added synthetic audit probes show successful TIPC reply preparation returns normally while error preparation reproduces ArgumentOutOfRangeException. The error builder omits the TIPC type and triggers CMIF padding; the generated failure branch also needs result-serialization/defer review. No live service name or underlying failure result has yet been captured.
+
 ## Validation
 
-- All 137 compiled regression checks passed locally.
-- In the latest batch4 HOME run, TV getter39 passed at4.993 seconds, followed by missing SystemDisplayService3000 / ListDisplayModes at5.013 seconds. Setter40 was directly tested; no HOME frame verified.
+- All 146 compiled regression checks passed locally.
+- In the corrected batch5 HOME run, display3000 passed at5.282 seconds and3200 at5.285 seconds, then the SM TIPC error-reply builder threw at5.299 seconds.3001/3002 were directly tested only. No HOME frame verified; the earlier ID-gate failure was retained locally.
+- In the earlier batch4 HOME run, TV getter39 passed at4.993 seconds, followed by missing SystemDisplayService3000 / ListDisplayModes at5.013 seconds. Setter40 was directly tested; no HOME frame verified.
 - In the earlier batch3 HOME run, transfer factory0 passed at4.833 seconds, end-event export at4.856 seconds and start-event export at4.858 seconds. Settings39 stopped execution at4.876 seconds; no HOME frame was verified. Count16 was directly tested but not observed.
 - The final native Debug build completed with zero warnings and zero errors.
 - Sleep-lock tests cover availability, repeated acquisition, release, transient reacquisition, shared events, interface closure, process retirement, process-ID reuse, isolation, synchronization ordering and contention.
@@ -144,9 +155,9 @@ Seven new multi-case tests cover extent/packing/offsets/types, exact generated r
 
 ## Deep compatibility review and follow-up
 
-The original source/probe review recorded 21 open findings/risks plus one cleared suspicion. Startup batch1 fixes five baseline groups: the NS event export gap, settings string fallthrough, settings buffer capacity, serial record and inconsistent sensor policy. The register now tracks 19 open findings/risks, nine fixed groups and one cleared suspicion across29 rows. Batch4 resolves TV raw runtime storage; its native validation/rendering/persistence remain incomplete. The new display-capability failure, remaining transfer protocols and still-empty PSC protocols are separately tracked. Counts are not a list of mandatory boot calls or a compatibility score.
+The original source/probe review recorded 21 open findings/risks plus one cleared suspicion. Startup batch1 fixes five baseline groups: the NS event export gap, settings string fallthrough, settings buffer capacity, serial record and inconsistent sensor policy. The register now tracks 20 open findings/risks, ten fixed subsets and one cleared suspicion across31 rows. Batch5 resolves bounded display enumeration/current-mode replies under explicit virtual policies. Remaining native display semantics, the new TIPC failure, transfer protocols and still-empty PSC protocols are separately tracked. Counts are not a list of mandatory boot calls or a compatibility score.
 
-Eight baseline probes reproduced four settings exceptions, library-proxy 201 request rejection and inconsistent sensor policy; the 160 reply suspicion was cleared and creator 3 was left for version verification. Post-batch probes confirm the settings/sensor fixes and retain the unresolved cases. The normal suite now has 137 passing checks; test/native builds have zero warnings/errors. The latest service-file inventory covers 537 source files; inherited/generated bindings and marker limitations remain explicit.
+Eight baseline probes reproduced four settings exceptions, library-proxy 201 request rejection and inconsistent sensor policy; the 160 reply suspicion was cleared and creator 3 was left for version verification. Post-batch probes confirm the settings/sensor fixes and retain the unresolved cases. Two new reply-builder probes bring the audit total to ten and reproduce the TIPC error-builder exception; audit mode records defects rather than asserting all probes pass. The normal suite now has 146 passing checks; test/native builds have zero warnings/errors. The latest service-file inventory covers 537 source files; inherited/generated bindings and marker limitations remain explicit.
 
 Remaining source limitations include native applet/application lifecycle, HLE/dummy fallback, metadata lookup/cache/buffer problems, storage/queue/event handling, single-layer composition and stub display paths, non-Npad focus behavior, account/setup consistency and settings provenance/persistence. These are not all observed subsequent guest calls. Original preservation inputs and private profiles were unchanged.
 
@@ -165,6 +176,9 @@ The current AM source-registration inventory contains 182 CMIF bindings, 52 stub
 - [libnx LBL services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/lbl.c): the measured LoadCurrentSetting request and related backlight-state family.
 - [libnx LDN services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/ldn.c): monitor factory object output, lifecycle and state/data query contracts.
 - [libnx NS services](https://raw.githubusercontent.com/switchbrew/libnx/master/nx/source/services/ns.c): copied update-notification event handle and paired producer request.
+- [Historical client metadata](https://gist.github.com/hthh/f4318ad8e536b61ac26b7782ccac8df0):2018 display list signatures and16-byte current-mode raw output; not independent proof of every firmware22 field.
+- [SwIPC interfaces](https://reswitched.github.io/SwIPC/ifaces.html): display-list IDs, raw counts and output array shapes.
+- [TIPC research](https://switchbrew.org/wiki/HIPC#TIPC): direct payload framing for the next error-reply investigation.
 - [OLSC service research](https://switchbrew.org/wiki/OLSC_services): modern root service-getter boundary and system child interfaces; later calls remain candidates.
 - [Original emulator ABI comparison](https://git.plexi09.me/Plexi09/eden-miror/commit/ddbb6f221924eefb57b8a9b0c346462da56c4527): supports byte-in/uint32-out count16 and copied native handles; simplified task-info/completion behavior was not adopted.
 - [Earlier emulator implementation](https://ni.4a.si/anonymous/yuzu/commit/src?id=2687a83f6a6f7fb98069d2b35a9972bc0c9027a1): an explicitly simplified immediate-acquisition policy, used as a comparison rather than a complete Horizon specification.
