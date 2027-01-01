@@ -99,6 +99,16 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 - In the earlier sleep-lock/NFC trace, acquisition/event export completed at 4.927 seconds, NFC System initialization at 4.931 seconds, and missing GetQuestFlag stopped execution at 4.944 seconds. That getter gap is now resolved.
 - Earlier failed iterations were retained locally, including the original unsignalled-event stall and the NFC request mismatch. No first HOME frame is claimed.
 
+## Deep compatibility review
+
+A broader review scanned 531 Horizon service C# files and inspected selected kernel/process, native title-loading, applet, metadata, display and input paths. It records 21 open findings/risks plus one cleared suspicion. Those are not 21 confirmed boot blockers: the current runtime-observed failure remains NS update event command 9. File-local registration/stub counts are triage markers, and inherited handlers can exist.
+
+Eight compiled synthetic audit probes reproduced four host exceptions: settings-item string reads fall through to an exception, short integer/empty boolean outputs lack capacity handling, and the serial getter reads a record from an undersized placeholder. The generated library-proxy 201 processor rejects libnx's input-attribute-buffer request shape. AM and LBL also return conflicting ambient-sensor availability/readings. A suspected indirect-layer 160 reply mismatch was cleared: generated output matches the reference. Library creator command 3 remains a version-specific ABI question rather than a confirmed mismatch.
+
+Source review additionally records incomplete native applet/application lifecycle, HLE/dummy applet fallback, metadata lookup/cache/buffer problems, storage/queue/event limitations, single-layer composition and stub display paths, globally copied non-Npad input, default-account/setup consistency and settings provenance/persistence gaps. These are labeled source limitations or conditional risks, not observed subsequent guest calls.
+
+The repair order now starts with reproduced settings-read failures and the shared NS 9/10/0 notification/state group, then native applet boundaries, installed metadata, composition/input and setup/persistence. Audit probes record defects; they are not passing regressions. The normal 105 regression checks still pass and the audit test build has zero warnings/errors. No production handler fixes, new native build or new qlaunch progress are claimed for this review. Original preservation inputs and private profiles were unchanged.
+
 ## Other known limits
 
 Common command 350 remains an explicit experimental opt-in with unverified semantics. Common-state command 610 is now known from the supplied native handler to consume two float32 values with strict absolute-value bounds below 1; command 611 consumes a one-byte value normalized to its low bit. Their values are retained per process, but downstream consumer integration remains incomplete and is warning-labelled. Several AM interfaces, lifecycle transitions, power policies and other Horizon services still require implementation and testing.
