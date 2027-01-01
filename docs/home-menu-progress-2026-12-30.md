@@ -8,7 +8,7 @@ The objective is execution of the original qlaunch HOME Menu through Horizon hig
 
 The actual qlaunch executable passes the implemented system-applet proxy factories, an explicitly experimental common-command-350 compatibility response, thread-local handle initialization, HID system policy request decoding, and common-state commands 610/611. It creates display layers and initializes the audio renderer. These milestones do not establish complete service behavior or a working interface.
 
-The latest tested change implements settings command 185, GetHomeMenuSchemeModel, as a raw uint32 getter with a shared runtime value and explicit zero emulator default. Real qlaunch passed the getter at 4.860 seconds, then stopped at 4.868 seconds on missing SystemUpdateInterface command 9. The earlier LDN factory/init and LBL load paths also pass. Initial-launch remains unconfigured. No HOME frame is verified.
+The latest native run tests a complete startup batch: bounded settings reads, a complete synthetic serial record, shared AM/LBL ambient policy and NS notification/state commands 0/9/10. Qlaunch passed NS event export at 4.962 seconds, then stopped at 4.972 seconds in OLSC port acceptance. Source review identifies incorrect port enums and a separate PSC acceptor issue for the next batch. No HOME frame is verified.
 
 ## Sleep-lock implementation
 
@@ -67,11 +67,23 @@ Command 185 takes no input and returns one raw unsigned 32-bit value. The handle
 
 Zero is an explicit emulator default, not an imported calibration value, ProductModel identity or verified native shell model. The libnx wrapper establishes the ABI but not value meanings. Calibration/debug-override resolution and restart persistence remain unimplemented. Search-indexed earlier emulator code also shows a zero response, but the comparison page could not be opened directly during this work; it is supporting context, not native verification. Passing qlaunch's getter does not establish complete visual/model compatibility. Related shell-color command 174 remains unimplemented and unobserved in this trace.
 
+## Startup batch: settings, ambient policy and NS notification state
+
+Settings commands 37/38 now use one serializer for supported ASCII strings, int32 and booleans. Reads copy the available prefix and report actual bytes written, including safe empty/truncated buffers; the size query returns the full encoded size. This removes string fallthrough and unchecked numeric writes. Missing-key policy and unsupported types remain incomplete. The serial getter now writes the existing synthetic placeholder into a full zero-padded 24-byte record instead of reading a short span. No console serial was imported or disclosed.
+
+AM and the runtime LBL server share one per-system ambient-sensor state. Both report no physical sensor and return the same normalized supplied virtual reading. Reopening clients preserves state; new systems are isolated. This resolves the conflicting availability/lux replies found by the audit.
+
+NS commands 9/10/0 now share a server-owned manual-clear event and an explicit no-task background state. Event export returns one copied readable handle and neither signals nor clears it; command 10 signals it. A notification does not create a downloaded/ready update task. The actual event signal is notification availability, so exporting a client-cleared event does not rearm it.
+
+The backend disposes session objects on each close. The NS interface therefore does not own disposal; the server explicitly retires its shared state and closes owned handles at shutdown. Event export/signal/destruction use kernel-before-state synchronization. Unit tests model callback ownership, reset, reopening and concurrent retirement; full live-kernel handle closure/shutdown stress is not claimed. Actual qlaunch event export is confirmed. No download/apply/transfer backend was added.
+
 ## Startup readiness planning
 
 A reproducible source/reference audit maps 28 selected libnx settings contracts to local registrations; 21 lack registrations. A separate LBL audit maps 18 startup contracts, now all registered. Only actually observed calls are marked observed; other entries are candidates, not mandatory boot requirements or predictions of exact call order.
 
-The next observed blocker is SystemUpdateInterface command 9, GetSystemUpdateNotificationEventForContentDelivery. Primary libnx defines no raw input and one copied event handle. The next plan covers the shared event lifetime, readable/copy ownership, idle unsignaled state, synchronization and paired command 10 notification production. Command 10 and other NS update calls are candidates, not observed requests. An idle notification event must not be confused with the earlier acquisition-completion event, and exporting it must not pretend an update has downloaded or completed.
+The next observed blocker is OLSC server acceptance. Its registrations use account enum values 100/102, while its manager accepts OLSC indices 0/1. The exception does not identify which port was requested. A broader source audit compares 64 explicit enum registrations and also finds three PSC ports bound to a base manager whose acceptor is unsupported, despite an available specialized manager. PSC is a candidate, not a request observed in this run.
+
+The next batch plan groups both OLSC mappings and PSC acceptor wiring with review of OLSC's modern service-getter/system-child interface. Correcting indices alone is not complete service support. Child commands and cloud-save behavior remain unimplemented candidates pending verified contracts and actual requests. Static-object/computed port paths and all runtime guard/resource semantics are outside the registration comparison.
 
 Setup-state risks remain on the plan after the verified layout fix: a legitimate completion written by a future setup applet would currently reset on a new runtime; timestamp validity must remain consistent with its clock source; and copied settings-save formats must be verified separately from the raw IPC record. No artificial setup completion, invented user account or fake applet completion is planned as a shortcut.
 
@@ -79,7 +91,7 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 
 ## Validation
 
-- All 105 compiled regression checks passed locally.
+- All 116 compiled regression checks passed locally.
 - The final native Debug build completed with zero warnings and zero errors.
 - Sleep-lock tests cover availability, repeated acquisition, release, transient reacquisition, shared events, interface closure, process retirement, process-ID reuse, isolation, synchronization ordering and contention.
 - NFC tests inspect the generated request processors across six interfaces, accept the observed PID/buffer shape and continue rejecting missing PID descriptors or truncated input.
@@ -90,7 +102,10 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 - A Debug run exposed an older TLS test fixture that released an unowned memory reference. The fixture now acquires its own reference before cleanup; production memory-management code was unchanged, and the full suite passed.
 - Five added LDN checks cover generated object count and raw sizes, child lifecycle/state ABI, offline observation, independent monitor closure, shared state updates, server isolation, retired callback handling and concurrent disposal/publication. Connected-state fixtures are synthetic; no live multiplayer test is claimed.
 - Four added scheme-model checks cover generated raw ABI/object count, explicit default independence, unsigned high-bit retention, shared reopened services, system isolation and concurrent whole-value reads.
-- In the latest native run, command 185 returned the explicit zero emulator default at 4.860 seconds. Missing SystemUpdateInterface command 9 stopped execution at 4.868 seconds. No native calibration value is claimed.
+- Eleven new batch regressions cover bounded settings representations and size queries, stable serial layout, AM/LBL shared/isolation policy, generated NS byte/handle ABI, idle/notify state, reopening/reset, ownership, invalid export and concurrent retirement.
+- The post-batch audit probes no longer throw in the four reproduced settings cases, and ambient replies agree. Proxy 201 remains a reference-shape rejection; creator 3 remains a version question.
+- In the latest batch run, NS event 9 exported successfully at 4.962 seconds; OLSC port acceptance threw at 4.972 seconds. Only NS9 is individually confirmed from the new NS group; other batch behaviors have direct-test/probe evidence.
+- In the earlier scheme-model run, command 185 returned the explicit zero emulator default at 4.860 seconds. Missing SystemUpdateInterface command 9 stopped execution at 4.868 seconds. No native calibration value is claimed.
 - In the earlier LDN native run, LBL load passed at 4.753 seconds, the LDN factory at 4.757 seconds and monitor initialization at 4.759 seconds. Missing settings command 185 stopped execution at 4.773 seconds. Monitor state/finalize were unit-tested but were not observed in that guest trace.
 - In the earlier user-launched LBL trace, LBL LoadCurrentSetting passed at 5.045 seconds and missing LDN MonitorServiceCreator command 0 stopped execution at 5.056 seconds. Only LBL command 1 is observed in this family; other registrations are tested directly.
 - In the earlier initial-launch trace, qlaunch queried flags zero with no timestamp at 5.125 seconds, then stopped on missing LBL LoadCurrentSetting at 5.142 seconds. That LBL gap is now resolved. Setter 76 was exercised by compiled tests.
@@ -99,15 +114,13 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 - In the earlier sleep-lock/NFC trace, acquisition/event export completed at 4.927 seconds, NFC System initialization at 4.931 seconds, and missing GetQuestFlag stopped execution at 4.944 seconds. That getter gap is now resolved.
 - Earlier failed iterations were retained locally, including the original unsignalled-event stall and the NFC request mismatch. No first HOME frame is claimed.
 
-## Deep compatibility review
+## Deep compatibility review and follow-up
 
-A broader review scanned 531 Horizon service C# files and inspected selected kernel/process, native title-loading, applet, metadata, display and input paths. It records 21 open findings/risks plus one cleared suspicion. Those are not 21 confirmed boot blockers: the current runtime-observed failure remains NS update event command 9. File-local registration/stub counts are triage markers, and inherited handlers can exist.
+The original source/probe review recorded 21 open findings/risks plus one cleared suspicion. Startup batch1 fixes five baseline groups: the NS event export gap, settings string fallthrough, settings buffer capacity, serial record and inconsistent sensor policy. The register now tracks 18 open findings/risks, five fixed baseline groups and one cleared suspicion, including the newly observed OLSC acceptance and source-confirmed PSC manager issues. Counts are not a list of mandatory boot calls or a compatibility score.
 
-Eight compiled synthetic audit probes reproduced four host exceptions: settings-item string reads fall through to an exception, short integer/empty boolean outputs lack capacity handling, and the serial getter reads a record from an undersized placeholder. The generated library-proxy 201 processor rejects libnx's input-attribute-buffer request shape. AM and LBL also return conflicting ambient-sensor availability/readings. A suspected indirect-layer 160 reply mismatch was cleared: generated output matches the reference. Library creator command 3 remains a version-specific ABI question rather than a confirmed mismatch.
+Eight baseline probes reproduced four settings exceptions, library-proxy 201 request rejection and inconsistent sensor policy; the 160 reply suspicion was cleared and creator 3 was left for version verification. Post-batch probes confirm the settings/sensor fixes and retain the unresolved cases. The normal suite now has 116 passing checks; test/native builds have zero warnings/errors. The latest service-file inventory covers 532 source files; inherited/generated bindings and marker limitations remain explicit.
 
-Source review additionally records incomplete native applet/application lifecycle, HLE/dummy applet fallback, metadata lookup/cache/buffer problems, storage/queue/event limitations, single-layer composition and stub display paths, globally copied non-Npad input, default-account/setup consistency and settings provenance/persistence gaps. These are labeled source limitations or conditional risks, not observed subsequent guest calls.
-
-The repair order now starts with reproduced settings-read failures and the shared NS 9/10/0 notification/state group, then native applet boundaries, installed metadata, composition/input and setup/persistence. Audit probes record defects; they are not passing regressions. The normal 105 regression checks still pass and the audit test build has zero warnings/errors. No production handler fixes, new native build or new qlaunch progress are claimed for this review. Original preservation inputs and private profiles were unchanged.
+Remaining source limitations include native applet/application lifecycle, HLE/dummy fallback, metadata lookup/cache/buffer problems, storage/queue/event handling, single-layer composition and stub display paths, non-Npad focus behavior, account/setup consistency and settings provenance/persistence. These are not all observed subsequent guest calls. Original preservation inputs and private profiles were unchanged.
 
 ## Other known limits
 
@@ -124,6 +137,7 @@ The current AM source-registration inventory contains 182 CMIF bindings, 52 stub
 - [libnx LBL services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/lbl.c): the measured LoadCurrentSetting request and related backlight-state family.
 - [libnx LDN services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/ldn.c): monitor factory object output, lifecycle and state/data query contracts.
 - [libnx NS services](https://raw.githubusercontent.com/switchbrew/libnx/master/nx/source/services/ns.c): copied update-notification event handle and paired producer request.
+- [OLSC service research](https://switchbrew.org/wiki/OLSC_services): modern root service-getter boundary and system child interfaces; later calls remain candidates.
 - [Earlier emulator implementation](https://ni.4a.si/anonymous/yuzu/commit/src?id=2687a83f6a6f7fb98069d2b35a9972bc0c9027a1): an explicitly simplified immediate-acquisition policy, used as a comparison rather than a complete Horizon specification.
 
 ## Publication scope
