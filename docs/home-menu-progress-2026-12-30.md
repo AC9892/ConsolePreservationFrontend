@@ -8,7 +8,7 @@ The objective is execution of the original qlaunch HOME Menu through Horizon hig
 
 The actual qlaunch executable passes the implemented system-applet proxy factories, an explicitly experimental common-command-350 compatibility response, thread-local handle initialization, HID system policy request decoding, and common-state commands 610/611. It creates display layers and initializes the audio renderer. These milestones do not establish complete service behavior or a working interface.
 
-The latest native run tests a complete startup batch: bounded settings reads, a complete synthetic serial record, shared AM/LBL ambient policy and NS notification/state commands 0/9/10. Qlaunch passed NS event export at 4.962 seconds, then stopped at 4.972 seconds in OLSC port acceptance. Source review identifies incorrect port enums and a separate PSC acceptor issue for the next batch. No HOME frame is verified.
+The latest batch corrects OLSC/PSC service-port wiring and adds the version-selected OLSC system getter with an offline error-list/count/event family. Real qlaunch accepted the OLSC System endpoint at 4.696 seconds and received its typed system service at 4.697 seconds, then stopped at 4.706 seconds on missing system command 0, GetTransferTaskListController. No HOME frame is verified.
 
 ## Sleep-lock implementation
 
@@ -77,13 +77,19 @@ NS commands 9/10/0 now share a server-owned manual-clear event and an explicit n
 
 The backend disposes session objects on each close. The NS interface therefore does not own disposal; the server explicitly retires its shared state and closes owned handles at shutdown. Event export/signal/destruction use kernel-before-state synchronization. Unit tests model callback ownership, reset, reopening and concurrent retirement; full live-kernel handle closure/shutdown stress is not claimed. Actual qlaunch event export is confirmed. No download/apply/transfer backend was added.
 
+## Startup batch2: OLSC and PSC boundary
+
+Both OLSC registrations now use their own 0/1 port enum. PSC constructs its specialized acceptor for all three ports. The source port audit compares 64 explicit enum registrations and now reports zero mismatches, with no unresolved parser files. This does not validate every static/computed port path or runtime resource/guard rule. PSC's endpoint protocols remain empty and were not observed in this guest trace; wiring is not power-state support.
+
+The system OLSC root selects the modern getter on firmware18+, using installed version metadata; the user port stays on its application endpoint. Getter10000 returns a typed system-service object. System100/101 expose an explicitly empty offline error list/count,104 returns a handle-holder object, and holder0 exports a copied readable idle event. Legacy self-getter10000 is retained. The verified error-record extent is48 bytes; no populated errors or console cloud history are imported. Populated record semantics and nonzero list-size units remain unimplemented.
+
+The error event is server-owned, independent of client/holder closure and initially idle. No fabricated error, cloud task, backup/restore, transfer completion or power transition is reported. Tests cover model ownership/retirement, not exhaustive live kernel handle-close stress. Unknown root1000 is not registered with a guessed reply.
+
 ## Startup readiness planning
 
 A reproducible source/reference audit maps 28 selected libnx settings contracts to local registrations; 21 lack registrations. A separate LBL audit maps 18 startup contracts, now all registered. Only actually observed calls are marked observed; other entries are candidates, not mandatory boot requirements or predictions of exact call order.
 
-The next observed blocker is OLSC server acceptance. Its registrations use account enum values 100/102, while its manager accepts OLSC indices 0/1. The exception does not identify which port was requested. A broader source audit compares 64 explicit enum registrations and also finds three PSC ports bound to a base manager whose acceptor is unsupported, despite an available specialized manager. PSC is a candidate, not a request observed in this run.
-
-The next batch plan groups both OLSC mappings and PSC acceptor wiring with review of OLSC's modern service-getter/system-child interface. Correcting indices alone is not complete service support. Child commands and cloud-save behavior remain unimplemented candidates pending verified contracts and actual requests. Static-object/computed port paths and all runtime guard/resource semantics are outside the registration comparison.
+The next observed blocker is OLSC system command0, GetTransferTaskListController. The next batch plan groups the typed controller with verified task queries and independent start/end event-holder lifetimes around an empty offline snapshot. Public command names do not establish count filters or record layouts; missing details require primary or supplied working-firmware evidence. Remote-storage/daemon factories remain conditional candidates. Every batch is followed by relevant edge/negative checks, regressions, native build and an actual HOME Menu run.
 
 Setup-state risks remain on the plan after the verified layout fix: a legitimate completion written by a future setup applet would currently reset on a new runtime; timestamp validity must remain consistent with its clock source; and copied settings-save formats must be verified separately from the raw IPC record. No artificial setup completion, invented user account or fake applet completion is planned as a shortcut.
 
@@ -91,7 +97,7 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 
 ## Validation
 
-- All 116 compiled regression checks passed locally.
+- All 123 compiled regression checks passed locally.
 - The final native Debug build completed with zero warnings and zero errors.
 - Sleep-lock tests cover availability, repeated acquisition, release, transient reacquisition, shared events, interface closure, process retirement, process-ID reuse, isolation, synchronization ordering and contention.
 - NFC tests inspect the generated request processors across six interfaces, accept the observed PID/buffer shape and continue rejecting missing PID descriptors or truncated input.
@@ -104,7 +110,9 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 - Four added scheme-model checks cover generated raw ABI/object count, explicit default independence, unsigned high-bit retention, shared reopened services, system isolation and concurrent whole-value reads.
 - Eleven new batch regressions cover bounded settings representations and size queries, stable serial layout, AM/LBL shared/isolation policy, generated NS byte/handle ABI, idle/notify state, reopening/reset, ownership, invalid export and concurrent retirement.
 - The post-batch audit probes no longer throw in the four reproduced settings cases, and ambient replies agree. Proxy 201 remains a reference-shape rejection; creator 3 remains a version question.
-- In the latest batch run, NS event 9 exported successfully at 4.962 seconds; OLSC port acceptance threw at 4.972 seconds. Only NS9 is individually confirmed from the new NS group; other batch behaviors have direct-test/probe evidence.
+- Seven new multi-case checks cover OLSC legacy/modern/user routing and invalid indices, all PSC acceptor mappings, typed/raw/handle metadata, malformed getter PID/handle and missing-list-buffer shapes, empty lists at boundary offsets/capacities, holder sharing, null/retired exports, isolated state and concurrent cleanup.
+- In the latest batch2 HOME run, OLSC System acceptance passed at 4.696 seconds with firmware major22, and getter10000 passed at 4.697 seconds. Missing child0 stopped execution at 4.706 seconds. Offline error-view calls have direct-test evidence and are not confirmed in that trace.
+- In the earlier batch1 run, NS event 9 exported successfully at 4.962 seconds; OLSC port acceptance threw at 4.972 seconds. Only NS9 is individually confirmed from the new NS group; other batch behaviors have direct-test/probe evidence.
 - In the earlier scheme-model run, command 185 returned the explicit zero emulator default at 4.860 seconds. Missing SystemUpdateInterface command 9 stopped execution at 4.868 seconds. No native calibration value is claimed.
 - In the earlier LDN native run, LBL load passed at 4.753 seconds, the LDN factory at 4.757 seconds and monitor initialization at 4.759 seconds. Missing settings command 185 stopped execution at 4.773 seconds. Monitor state/finalize were unit-tested but were not observed in that guest trace.
 - In the earlier user-launched LBL trace, LBL LoadCurrentSetting passed at 5.045 seconds and missing LDN MonitorServiceCreator command 0 stopped execution at 5.056 seconds. Only LBL command 1 is observed in this family; other registrations are tested directly.
@@ -116,9 +124,9 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 
 ## Deep compatibility review and follow-up
 
-The original source/probe review recorded 21 open findings/risks plus one cleared suspicion. Startup batch1 fixes five baseline groups: the NS event export gap, settings string fallthrough, settings buffer capacity, serial record and inconsistent sensor policy. The register now tracks 18 open findings/risks, five fixed baseline groups and one cleared suspicion, including the newly observed OLSC acceptance and source-confirmed PSC manager issues. Counts are not a list of mandatory boot calls or a compatibility score.
+The original source/probe review recorded 21 open findings/risks plus one cleared suspicion. Startup batch1 fixes five baseline groups: the NS event export gap, settings string fallthrough, settings buffer capacity, serial record and inconsistent sensor policy. The register now tracks 18 open findings/risks, seven fixed baseline groups and one cleared suspicion. Batch2 resolves the OLSC/PSC wiring findings and separately tracks the newly observed transfer-controller factory and still-empty PSC protocols. Counts are not a list of mandatory boot calls or a compatibility score.
 
-Eight baseline probes reproduced four settings exceptions, library-proxy 201 request rejection and inconsistent sensor policy; the 160 reply suspicion was cleared and creator 3 was left for version verification. Post-batch probes confirm the settings/sensor fixes and retain the unresolved cases. The normal suite now has 116 passing checks; test/native builds have zero warnings/errors. The latest service-file inventory covers 532 source files; inherited/generated bindings and marker limitations remain explicit.
+Eight baseline probes reproduced four settings exceptions, library-proxy 201 request rejection and inconsistent sensor policy; the 160 reply suspicion was cleared and creator 3 was left for version verification. Post-batch probes confirm the settings/sensor fixes and retain the unresolved cases. The normal suite now has 123 passing checks; test/native builds have zero warnings/errors. The latest service-file inventory covers 535 source files; inherited/generated bindings and marker limitations remain explicit.
 
 Remaining source limitations include native applet/application lifecycle, HLE/dummy fallback, metadata lookup/cache/buffer problems, storage/queue/event handling, single-layer composition and stub display paths, non-Npad focus behavior, account/setup consistency and settings provenance/persistence. These are not all observed subsequent guest calls. Original preservation inputs and private profiles were unchanged.
 
