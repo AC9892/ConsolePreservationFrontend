@@ -8,7 +8,7 @@ The objective is execution of the original qlaunch HOME Menu through Horizon hig
 
 The actual qlaunch executable passes the implemented system-applet proxy factories, an explicitly experimental common-command-350 compatibility response, thread-local handle initialization, HID system policy request decoding, and common-state commands 610/611. It creates display layers and initializes the audio renderer. These milestones do not establish complete service behavior or a working interface.
 
-The latest batch adds the OLSC transfer-list controller factory, independent start/end notification holders and an empty offline count query. Real qlaunch passed the factory at 4.833 seconds and both event exports by 4.858 seconds, then stopped at 4.876 seconds on missing system-settings command 39, GetTvSettings. No HOME frame is verified. Count16 is directly tested but was not observed in this launch.
+The latest batch adds paired TV settings39/40 with a shared32-byte runtime record and corrected field types. Real qlaunch passed GetTvSettings39 at4.993 seconds, then stopped at5.013 seconds on SystemDisplayService3000, ListDisplayModes. No HOME frame is verified. Setter40 is directly tested but was not observed in this launch.
 
 ## Sleep-lock implementation
 
@@ -87,9 +87,9 @@ The error event is server-owned, independent of client/holder closure and initia
 
 ## Startup readiness planning
 
-A reproducible source/reference audit maps 28 selected libnx settings contracts to local registrations; 21 lack registrations. A separate LBL audit maps 18 startup contracts, now all registered. Only actually observed calls are marked observed; other entries are candidates, not mandatory boot requirements or predictions of exact call order.
+A reproducible source/reference audit maps 28 selected libnx settings contracts to local registrations; 19 lack registrations. A separate LBL audit maps 18 startup contracts, now all registered. Only actually observed calls are marked observed; other entries are candidates, not mandatory boot requirements or predictions of exact call order.
 
-The current observed blocker is system-settings39, GetTvSettings. The next grouped plan covers getter39/setter40, their shared32-byte record, defaults/provenance and display consumers. The OLSC observer batch passed its actual controller/start/end event calls. Unverified OLSC details, enumeration and stopper lifetime remain separate candidates. Every batch is followed by relevant edge/negative checks, regressions, native build and an actual HOME Menu run.
+The current observed blocker is VI system command3000, ListDisplayModes. The next grouped plan covers display capability enumeration and current/applied-state consistency. Record stride, list count/capacity semantics, unknown-display results and virtual capabilities must be verified before coding. The current mode record has an unverified96-byte extent and a guessed refresh-rate field. Related RGB/content lists and applied-state pairs remain candidates; only3000 is observed. Every batch is followed by relevant edge/negative checks, regressions, native build and an actual HOME Menu run.
 
 Setup-state risks remain on the plan after the verified layout fix: a legitimate completion written by a future setup applet would currently reset on a new runtime; timestamp validity must remain consistent with its clock source; and copied settings-save formats must be verified separately from the raw IPC record. No artificial setup completion, invented user account or fake applet completion is planned as a shortcut.
 
@@ -103,12 +103,21 @@ Controller16 accepts a byte selector and returns a uint32 count. The selector me
 
 Seven extra multi-case regressions cover versioned getter propagation, all256 selectors, generated object/raw/copy-handle metadata, malformed and truncated requests, independent channels, reopened holders, null handles, isolation, retirement and concurrency. Unit event callbacks model lifetime/locking; live duplicate-handle close/reset/shutdown stress remains unverified. Real qlaunch confirms the controller and both event-holder exports, not count16.
 
-The next measured family is TV settings39/40. Supplied libnx establishes a raw32-byte record with4-byte field alignment. Defaults/provenance, whole-record shared state, enum/float policy and display consumers need review before implementation. Related EDID41/42 remains a candidate, not an observed request. Host display settings remain outside this guest-settings work.
+TV settings39/40 have since been added in batch4. Related EDID41/42 remains an unimplemented candidate, not an observed request. Host display settings remain outside this guest-settings work.
+
+## TV settings batch4
+
+Commands39/40 now get/set the complete32-byte raw TV settings record. The existing record was corrected: underscan uses uint32 and the four enum fields use int32; flags remain uint32. Whole-record state belongs to the emulated system and is shared across reopened services. Snapshots are copied by value and protected against concurrent mixed records.
+
+Fresh runtime uses explicit emulator defaults: flags0, automatic resolution/RGB, no HDMI content/CMU effect, underscan0 and gamma/contrast1. These are not imported console settings or verified hardware defaults. The setter preserves the complete input bits, including unknown flags/enums and nonfinite float payloads. Native rejection/normalization is unverified; this is an opaque storage policy. No existing renderer consumer was found, so color/scaling effects, restart persistence and original settings-save import remain incomplete. Future consumers must validate values at their boundary.
+
+Seven new multi-case tests cover extent/packing/offsets/types, exact generated raw ABI, every truncated request-word size, unexpected descriptors, defaults, arbitrary/boundary records and NaN payloads, caller/server snapshot ownership, reopening, isolation and concurrent whole-record reads. The actual HOME run passed getter39, then failed display capability enumeration3000. Setter40 has direct-test evidence only. No HOME frame is verified.
 
 ## Validation
 
-- All 130 compiled regression checks passed locally.
-- In the latest batch3 HOME run, transfer factory0 passed at4.833 seconds, end-event export at4.856 seconds and start-event export at4.858 seconds. Settings39 stopped execution at4.876 seconds; no HOME frame was verified. Count16 was directly tested but not observed.
+- All 137 compiled regression checks passed locally.
+- In the latest batch4 HOME run, TV getter39 passed at4.993 seconds, followed by missing SystemDisplayService3000 / ListDisplayModes at5.013 seconds. Setter40 was directly tested; no HOME frame verified.
+- In the earlier batch3 HOME run, transfer factory0 passed at4.833 seconds, end-event export at4.856 seconds and start-event export at4.858 seconds. Settings39 stopped execution at4.876 seconds; no HOME frame was verified. Count16 was directly tested but not observed.
 - The final native Debug build completed with zero warnings and zero errors.
 - Sleep-lock tests cover availability, repeated acquisition, release, transient reacquisition, shared events, interface closure, process retirement, process-ID reuse, isolation, synchronization ordering and contention.
 - NFC tests inspect the generated request processors across six interfaces, accept the observed PID/buffer shape and continue rejecting missing PID descriptors or truncated input.
@@ -135,9 +144,9 @@ The next measured family is TV settings39/40. Supplied libnx establishes a raw32
 
 ## Deep compatibility review and follow-up
 
-The original source/probe review recorded 21 open findings/risks plus one cleared suspicion. Startup batch1 fixes five baseline groups: the NS event export gap, settings string fallthrough, settings buffer capacity, serial record and inconsistent sensor policy. The register now tracks 19 open findings/risks, eight fixed groups and one cleared suspicion across 28 rows. Batch3 resolves the transfer factory/event observer subset; remaining transfer protocols, TV settings and still-empty PSC protocols are separately tracked. Counts are not a list of mandatory boot calls or a compatibility score.
+The original source/probe review recorded 21 open findings/risks plus one cleared suspicion. Startup batch1 fixes five baseline groups: the NS event export gap, settings string fallthrough, settings buffer capacity, serial record and inconsistent sensor policy. The register now tracks 19 open findings/risks, nine fixed groups and one cleared suspicion across29 rows. Batch4 resolves TV raw runtime storage; its native validation/rendering/persistence remain incomplete. The new display-capability failure, remaining transfer protocols and still-empty PSC protocols are separately tracked. Counts are not a list of mandatory boot calls or a compatibility score.
 
-Eight baseline probes reproduced four settings exceptions, library-proxy 201 request rejection and inconsistent sensor policy; the 160 reply suspicion was cleared and creator 3 was left for version verification. Post-batch probes confirm the settings/sensor fixes and retain the unresolved cases. The normal suite now has 130 passing checks; test/native builds have zero warnings/errors. The latest service-file inventory covers 537 source files; inherited/generated bindings and marker limitations remain explicit.
+Eight baseline probes reproduced four settings exceptions, library-proxy 201 request rejection and inconsistent sensor policy; the 160 reply suspicion was cleared and creator 3 was left for version verification. Post-batch probes confirm the settings/sensor fixes and retain the unresolved cases. The normal suite now has 137 passing checks; test/native builds have zero warnings/errors. The latest service-file inventory covers 537 source files; inherited/generated bindings and marker limitations remain explicit.
 
 Remaining source limitations include native applet/application lifecycle, HLE/dummy fallback, metadata lookup/cache/buffer problems, storage/queue/event handling, single-layer composition and stub display paths, non-Npad focus behavior, account/setup consistency and settings provenance/persistence. These are not all observed subsequent guest calls. Original preservation inputs and private profiles were unchanged.
 
