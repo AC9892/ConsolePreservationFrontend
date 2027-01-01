@@ -8,7 +8,7 @@ The objective is execution of the original qlaunch HOME Menu through Horizon hig
 
 The actual qlaunch executable passes the implemented system-applet proxy factories, an explicitly experimental common-command-350 compatibility response, thread-local handle initialization, HID system policy request decoding, and common-state commands 610/611. It creates display layers and initializes the audio renderer. These milestones do not establish complete service behavior or a working interface.
 
-The latest tested changes implement the LDN monitor factory and lifecycle with shared user-state observation. In the native run, qlaunch passed CreateMonitorService at 4.757 seconds and InitializeMonitor at 4.759 seconds, then stopped at 4.773 seconds on missing SystemSettingsServer command 185, GetHomeMenuSchemeModel. LBL load and the previous initial-launch settings path also passed. Initial-launch remains unconfigured. No HOME frame is verified.
+The latest tested change implements settings command 185, GetHomeMenuSchemeModel, as a raw uint32 getter with a shared runtime value and explicit zero emulator default. Real qlaunch passed the getter at 4.860 seconds, then stopped at 4.868 seconds on missing SystemUpdateInterface command 9. The earlier LDN factory/init and LBL load paths also pass. Initial-launch remains unconfigured. No HOME frame is verified.
 
 ## Sleep-lock implementation
 
@@ -61,11 +61,17 @@ One server-owned registry is shared with the existing user factory. Existing use
 
 Repeated initialization/finalization are idempotent emulator policy; queries before initialization return InvalidState, and disposed objects reject later calls. Multiple user entries use the most recently updated non-None state. These policies are explicit approximations, not verified native ownership/error rules. Registry locks are released before existing user event/network operations. Live multiplayer integration remains untested. Monitor network-data commands 1/2/4/5 remain unimplemented pending structure, state and snapshot verification.
 
+## HOME scheme-model getter
+
+Command 185 takes no input and returns one raw unsigned 32-bit value. The handler reads atomic runtime system state, so reopened settings services share it and new systems remain isolated. Unknown/high bits are preserved. There is no invented IPC setter or model enum, and the value is independent of theme, docked mode, Quest and setup-completion flags.
+
+Zero is an explicit emulator default, not an imported calibration value, ProductModel identity or verified native shell model. The libnx wrapper establishes the ABI but not value meanings. Calibration/debug-override resolution and restart persistence remain unimplemented. Search-indexed earlier emulator code also shows a zero response, but the comparison page could not be opened directly during this work; it is supporting context, not native verification. Passing qlaunch's getter does not establish complete visual/model compatibility. Related shell-color command 174 remains unimplemented and unobserved in this trace.
+
 ## Startup readiness planning
 
-A reproducible source/reference audit maps 28 selected libnx settings contracts to local registrations; 22 lack registrations. A separate LBL audit maps 18 startup contracts, now all registered. Only actually observed calls are marked observed; other entries are candidates, not mandatory boot requirements or predictions of exact call order.
+A reproducible source/reference audit maps 28 selected libnx settings contracts to local registrations; 21 lack registrations. A separate LBL audit maps 18 startup contracts, now all registered. Only actually observed calls are marked observed; other entries are candidates, not mandatory boot requirements or predictions of exact call order.
 
-The next observed blocker is settings command 185, GetHomeMenuSchemeModel. Libnx confirms no raw input and a uint32 output. Its wrapper does not define model value meanings. The next plan requires verifying that policy separately from ProductModel and theme state. Related command 174 exposes a five-word shell-color record and remains an unobserved candidate. No scheme-model value or captured hardware setting is invented to bypass the new request.
+The next observed blocker is SystemUpdateInterface command 9, GetSystemUpdateNotificationEventForContentDelivery. Primary libnx defines no raw input and one copied event handle. The next plan covers the shared event lifetime, readable/copy ownership, idle unsignaled state, synchronization and paired command 10 notification production. Command 10 and other NS update calls are candidates, not observed requests. An idle notification event must not be confused with the earlier acquisition-completion event, and exporting it must not pretend an update has downloaded or completed.
 
 Setup-state risks remain on the plan after the verified layout fix: a legitimate completion written by a future setup applet would currently reset on a new runtime; timestamp validity must remain consistent with its clock source; and copied settings-save formats must be verified separately from the raw IPC record. No artificial setup completion, invented user account or fake applet completion is planned as a shortcut.
 
@@ -73,7 +79,7 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 
 ## Validation
 
-- All 101 compiled regression checks passed locally.
+- All 105 compiled regression checks passed locally.
 - The final native Debug build completed with zero warnings and zero errors.
 - Sleep-lock tests cover availability, repeated acquisition, release, transient reacquisition, shared events, interface closure, process retirement, process-ID reuse, isolation, synchronization ordering and contention.
 - NFC tests inspect the generated request processors across six interfaces, accept the observed PID/buffer shape and continue rejecting missing PID descriptors or truncated input.
@@ -83,7 +89,9 @@ The readiness plan also covers initial/overlay applet selection, EULA record siz
 - Five added LBL checks cover generated IPC sizes and ambient offsets, save/load/apply ordering, independent server state, virtual switches/sensors and VR independence, finite/range handling and concurrent access.
 - A Debug run exposed an older TLS test fixture that released an unowned memory reference. The fixture now acquires its own reference before cleanup; production memory-management code was unchanged, and the full suite passed.
 - Five added LDN checks cover generated object count and raw sizes, child lifecycle/state ABI, offline observation, independent monitor closure, shared state updates, server isolation, retired callback handling and concurrent disposal/publication. Connected-state fixtures are synthetic; no live multiplayer test is claimed.
-- In the latest native run, LBL load passed at 4.753 seconds, the LDN factory at 4.757 seconds and monitor initialization at 4.759 seconds. Missing settings command 185 stopped execution at 4.773 seconds. Monitor state/finalize were unit-tested but were not observed in that guest trace.
+- Four added scheme-model checks cover generated raw ABI/object count, explicit default independence, unsigned high-bit retention, shared reopened services, system isolation and concurrent whole-value reads.
+- In the latest native run, command 185 returned the explicit zero emulator default at 4.860 seconds. Missing SystemUpdateInterface command 9 stopped execution at 4.868 seconds. No native calibration value is claimed.
+- In the earlier LDN native run, LBL load passed at 4.753 seconds, the LDN factory at 4.757 seconds and monitor initialization at 4.759 seconds. Missing settings command 185 stopped execution at 4.773 seconds. Monitor state/finalize were unit-tested but were not observed in that guest trace.
 - In the earlier user-launched LBL trace, LBL LoadCurrentSetting passed at 5.045 seconds and missing LDN MonitorServiceCreator command 0 stopped execution at 5.056 seconds. Only LBL command 1 is observed in this family; other registrations are tested directly.
 - In the earlier initial-launch trace, qlaunch queried flags zero with no timestamp at 5.125 seconds, then stopped on missing LBL LoadCurrentSetting at 5.142 seconds. That LBL gap is now resolved. Setter 76 was exercised by compiled tests.
 - In the earlier launch-mask trace, qlaunch queried zero at 5.147 seconds and stopped on missing GetInitialLaunchSettings at 5.161 seconds. That getter gap is now resolved; setter 127 was exercised by compiled tests.
@@ -105,6 +113,7 @@ The current AM source-registration inventory contains 182 CMIF bindings, 52 stub
 - [libnx time types](https://github.com/switchbrew/libnx/blob/master/nx/include/switch/services/time.h): steady-clock timepoint layout used by initial-launch settings.
 - [libnx LBL services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/lbl.c): the measured LoadCurrentSetting request and related backlight-state family.
 - [libnx LDN services](https://github.com/switchbrew/libnx/blob/master/nx/source/services/ldn.c): monitor factory object output, lifecycle and state/data query contracts.
+- [libnx NS services](https://raw.githubusercontent.com/switchbrew/libnx/master/nx/source/services/ns.c): copied update-notification event handle and paired producer request.
 - [Earlier emulator implementation](https://ni.4a.si/anonymous/yuzu/commit/src?id=2687a83f6a6f7fb98069d2b35a9972bc0c9027a1): an explicitly simplified immediate-acquisition policy, used as a comparison rather than a complete Horizon specification.
 
 ## Publication scope
